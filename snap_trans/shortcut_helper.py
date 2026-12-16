@@ -149,18 +149,21 @@ def create_shortcut(
     icon_path: Path,
     description: str,
 ) -> Path:
-    import win32com.client
+    import pythoncom
+    from win32com.shell import shell
 
     lnk_path.parent.mkdir(parents=True, exist_ok=True)
-    ws = win32com.client.Dispatch("WScript.Shell")
-    sc = ws.CreateShortcut(str(lnk_path))
-    sc.TargetPath = str(target_exe)
-    sc.Arguments = arguments
-    sc.WorkingDirectory = str(work_dir)
+    # 使用 Unicode 接口，避免系统代码页无法表示中文文件名或安装路径。
+    link = pythoncom.CoCreateInstance(
+        shell.CLSID_ShellLink, None, pythoncom.CLSCTX_INPROC_SERVER, shell.IID_IShellLinkW
+    )
+    link.SetPath(str(target_exe))
+    link.SetArguments(arguments)
+    link.SetWorkingDirectory(str(work_dir))
     if icon_path.is_file():
-        sc.IconLocation = f"{icon_path},0"
-    sc.Description = description
-    sc.Save()
+        link.SetIconLocation(str(icon_path), 0)
+    link.SetDescription(description)
+    link.QueryInterface(pythoncom.IID_IPersistFile).Save(str(lnk_path.absolute()), True)
     return lnk_path
 
 
